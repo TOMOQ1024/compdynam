@@ -1,241 +1,85 @@
-import { useEffect, useState, useCallback } from "react";
+import { useEffect, useMemo, useRef, useState } from "react";
 import { useSearchParams } from "next/navigation";
-import ControlPanel from "./ControlPanel";
-import Canvas from "./Canvas";
+import { DynamicsRenderer } from "@/dynamics/renderer";
+import { readSettings, writeSettings } from "@/dynamics/settings";
+import { compileDynamics } from "@/dynamics/shader";
 import ControlButtons from "./ControlButtons";
-import GraphMgr from "@/src/GraphMgr";
-import { fragmentShader } from "../Shaders/FragmentShader";
-import { Vector2 } from "three";
-import { latexToComplexGLSL } from "@/src/Parser/latexToComplexGLSL";
+import ControlPanel from "./ControlPanel";
 
 export default function Main() {
-  const [shader, setShader] = useState(fragmentShader);
-  const [graph, setGraph] = useState<GraphMgr>(new GraphMgr());
-  const [iterations, setIterations] = useState(50);
-  const [renderMode, setRenderMode] = useState(0);
-
-  // LaTeX文字列を管理
-  const [currentFunctionLatex, setCurrentFunctionLatex] =
-    useState<string>("z^2+c");
-  const [currentInitialValueLatex, setCurrentInitialValueLatex] =
-    useState<string>("0");
-
-  // エラー状態
-  const [error, setError] = useState<string | null>(null);
-
-  const [hasLoadedFromParams, setHasLoadedFromParams] = useState(false);
-
   const searchParams = useSearchParams();
+  const [settings, setSettings] = useState(() => readSettings(searchParams));
+  const [rendererError, setRendererError] = useState(false);
+  const [shareStatus, setShareStatus] = useState("");
+  const canvas = useRef<HTMLDivElement>(null);
+  const renderer = useRef<DynamicsRenderer | null>(null);
+  const { functionLatex, initialValueLatex, iterations, renderMode, viewport } = settings;
 
-  // LaTeX文字列からGLSLコードを生成
-  const convertLatexToGLSL = useCallback(
-    (functionLatex: string, initialValueLatex: string) => {
-      try {
-        const functionCode = latexToComplexGLSL(functionLatex, undefined, [
-          "z",
-          "c",
-          "t",
-        ]);
-        const initialValueCode = latexToComplexGLSL(
-          initialValueLatex,
-          undefined,
-          ["c", "t"]
-        );
-        setError(null);
-        return { functionCode, initialValueCode };
-      } catch (error) {
-        setError(String(error));
-        return null;
-      }
-    },
-    []
-  );
-
-  // LaTeX文字列が変更された時にGLSLコードを更新
-  useEffect(() => {
-    const result = convertLatexToGLSL(
-      currentFunctionLatex,
-      currentInitialValueLatex
-    );
-    if (!result) return;
-    setShader(() => {
-      let newShader = fragmentShader;
-
-      // 関数コードの更新
-      if (result.functionCode) {
-        newShader = newShader.replace(
-          /z\/\* input func here \*\/;/,
-          `${result.functionCode};`
-        );
-      }
-
-      // 初期値コードの更新
-      if (result.initialValueCode) {
-        newShader = newShader.replace(
-          /c\/\* input initial value here \*\/;/,
-          `${result.initialValueCode};`
-        );
-      }
-
-      return newShader;
-    });
-  }, [currentFunctionLatex, currentInitialValueLatex, convertLatexToGLSL]);
-
-  // クエリパラメータから状態を読み込む（初回のみ）
-  useEffect(() => {
-    if (searchParams && !hasLoadedFromParams) {
-      let hasUpdates = false;
-
-      // 関数の読み込み (LaTeX文字列)
-      const functionLatex = searchParams.get("function");
-      if (functionLatex !== null) {
-        const decodedFunctionLatex = decodeURIComponent(functionLatex);
-        setCurrentFunctionLatex(decodedFunctionLatex);
-        hasUpdates = true;
-      }
-
-      // 初期値の読み込み (LaTeX文字列)
-      const initialValueLatex = searchParams.get("initialValue");
-      if (initialValueLatex !== null) {
-        const decodedInitialValueLatex = decodeURIComponent(initialValueLatex);
-        setCurrentInitialValueLatex(decodedInitialValueLatex);
-        hasUpdates = true;
-      }
-
-      // 反復回数の読み込み
-      const iter = searchParams.get("iter");
-      if (iter !== null) {
-        setIterations(+iter);
-        hasUpdates = true;
-      }
-
-      // 描画範囲の読み込み
-      const origin = searchParams.get("origin");
-      const radius = searchParams.get("radius");
-
-      if (origin !== null || radius !== null) {
-        setGraph((prev) => {
-          let newOrigin = prev.origin;
-          let newRadius = prev.radius;
-
-          if (origin !== null) {
-            const coords = origin.split(",").map((a) => +a);
-            if (coords.length === 2) {
-              newOrigin = new Vector2(coords[0], coords[1]);
-            }
-          }
-
-          if (radius !== null) {
-            newRadius = +radius;
-          }
-
-          return new GraphMgr(newOrigin, newRadius);
-        });
-        hasUpdates = true;
-      }
-
-      // レンダリングモードの読み込み
-      const renderModeParam = searchParams.get("renderMode");
-      if (renderModeParam !== null) {
-        setRenderMode(+renderModeParam);
-        hasUpdates = true;
-      }
-
-      // パラメータがない場合のデフォルト設定
-      if (!hasUpdates) {
-        setCurrentFunctionLatex("z^2+c");
-        setCurrentInitialValueLatex("0");
-      }
-
-      // 読み込み完了をマーク
-      setHasLoadedFromParams(true);
-    }
-  }, [searchParams, hasLoadedFromParams]);
-
-  const handleResetGraph = () => {
-    setGraph(new GraphMgr());
-  };
-
-  const handleShareLink = useCallback(async () => {
+  const { program, formulaError } = useMemo(() => {
     try {
-      // 現在の状態からクエリパラメータを生成
-      const params = new URLSearchParams();
-
-      if (currentFunctionLatex !== "z^2+c") {
-        params.set("function", encodeURIComponent(currentFunctionLatex));
-      }
-
-      if (currentInitialValueLatex !== "0") {
-        params.set(
-          "initialValue",
-          encodeURIComponent(currentInitialValueLatex)
-        );
-      }
-
-      if (iterations !== 50) {
-        params.set("iter", iterations.toString());
-      }
-
-      if (graph.origin.x !== 0 || graph.origin.y !== 0) {
-        params.set("origin", `${graph.origin.x},${graph.origin.y}`);
-      }
-
-      if (graph.radius !== 2) {
-        params.set("radius", graph.radius.toString());
-      }
-
-      if (renderMode !== 0) {
-        params.set("renderMode", renderMode.toString());
-      }
-
-      // 完全なURLを生成
-      const baseUrl = window.location.origin + window.location.pathname;
-      const queryString = params.toString();
-      const fullUrl = queryString ? `${baseUrl}?${queryString}` : baseUrl;
-
-      // URL を更新
-      window.history.replaceState({}, "", fullUrl);
-
-      // クリップボードにコピー
-      await navigator.clipboard.writeText(fullUrl);
-
-      // 成功メッセージを表示（オプション）
-      console.log("リンクをクリップボードにコピーしました:", fullUrl);
+      return { program: compileDynamics(functionLatex, initialValueLatex), formulaError: "" };
     } catch (error) {
-      console.error("クリップボードへのコピーに失敗しました:", error);
+      return { program: null, formulaError: error instanceof Error ? error.message : String(error) };
     }
-  }, [
-    currentFunctionLatex,
-    currentInitialValueLatex,
-    iterations,
-    graph,
-    renderMode,
-  ]);
+  }, [functionLatex, initialValueLatex]);
+
+  useEffect(() => {
+    if (!canvas.current) return;
+    let instance: DynamicsRenderer;
+    try {
+      instance = new DynamicsRenderer(canvas.current, viewport);
+    } catch {
+      setRendererError(true);
+      return;
+    }
+    renderer.current = instance;
+    return () => {
+      renderer.current = null;
+      instance.dispose();
+    };
+  }, [viewport]);
+
+  useEffect(() => {
+    renderer.current?.update(program, iterations, renderMode);
+  }, [program, iterations, renderMode]);
+
+  async function share() {
+    const url = new URL(window.location.href);
+    try {
+      url.search = writeSettings({ ...settings, viewport: renderer.current?.getViewport() ?? viewport });
+      window.history.replaceState(null, "", url);
+      await navigator.clipboard.writeText(url.href);
+      setShareStatus("リンクをコピーしました。");
+    } catch {
+      setShareStatus("リンクをコピーできませんでした。");
+    }
+  }
 
   return (
     <main className="relative h-dvh w-full overflow-hidden">
-      <Canvas
-        shader={shader}
-        graph={graph}
-        onGraphChange={setGraph}
-        iterations={iterations}
-        renderMode={renderMode}
-      />
+      <div ref={canvas} className="size-full touch-none select-none" />
+      {rendererError && (
+        <p role="alert" className="absolute inset-x-4 top-4 max-w-fit bg-[var(--background-color)] p-2">
+          描画を開始できませんでした。WebGL 2 を利用できるブラウザーで開いてください。
+        </p>
+      )}
       <ControlPanel
-        onIterationsChange={setIterations}
-        onFunctionLatexChange={setCurrentFunctionLatex}
-        onInitialValueLatexChange={setCurrentInitialValueLatex}
-        currentFunctionLatex={currentFunctionLatex}
-        currentInitialValueLatex={currentInitialValueLatex}
-        currentIterations={iterations}
-        error={error}
+        onIterationsChange={(value) => setSettings((current) => ({ ...current, iterations: value }))}
+        onFunctionLatexChange={(value) => setSettings((current) => ({ ...current, functionLatex: value }))}
+        onInitialValueLatexChange={(value) => setSettings((current) => ({ ...current, initialValueLatex: value }))}
+        functionLatex={functionLatex}
+        initialValueLatex={initialValueLatex}
+        iterations={iterations}
+        error={formulaError}
       />
       <ControlButtons
-        onResetGraph={handleResetGraph}
-        onRenderModeChange={setRenderMode}
-        currentRenderMode={renderMode}
-        onShareLink={handleShareLink}
+        onResetGraph={() => renderer.current?.resetViewport()}
+        onRenderModeChange={() => setSettings((current) => ({ ...current, renderMode: current.renderMode === 0 ? 1 : 0 }))}
+        onShareLink={share}
       />
+      <p role="status" className="absolute right-16 top-4 max-w-[calc(100%-5rem)] bg-[var(--background-color)] text-sm empty:hidden">
+        {shareStatus}
+      </p>
     </main>
   );
 }

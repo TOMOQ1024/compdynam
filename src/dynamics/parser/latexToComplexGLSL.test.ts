@@ -9,6 +9,7 @@ describe("latexToComplexGLSL", () => {
 
   test("定数や変数の変換", () => {
     expect(latexToComplexGLSL("\\pi")).toBe("vec2(PI, 0.0)");
+    expect(latexToComplexGLSL("2π")).toBe("cprod(vec2(2.0, 0.0), vec2(PI, 0.0))");
     expect(latexToComplexGLSL("e")).toBe("vec2(E, 0.0)");
     expect(latexToComplexGLSL("z")).toBe("z");
     expect(latexToComplexGLSL("c")).toBe("c");
@@ -46,6 +47,14 @@ describe("latexToComplexGLSL", () => {
       "cpow(z + vec2(1.0, 0.0), vec2(2.0, 0.0))"
     );
     expect(latexToComplexGLSL("\\left|z\\right|")).toBe("cabs(z)");
+  });
+
+  test("減算と単項マイナスの右辺を括弧で保持する", () => {
+    expect(latexToComplexGLSL("z-(c+1)")).toBe("z - (c + vec2(1.0, 0.0))");
+    expect(latexToComplexGLSL("-(z+c)")).toBe("-(z + c)");
+    expect(latexToComplexGLSL("-(-z)")).toBe("-(-z)");
+    expect(latexToComplexGLSL("-z^2")).toBe("-cpow(z, vec2(2.0, 0.0))");
+    expect(latexToComplexGLSL("(-z)^2")).toBe("cpow(-z, vec2(2.0, 0.0))");
   });
 
   test("空白を含む数式の変換", () => {
@@ -86,6 +95,7 @@ describe("latexToComplexGLSL", () => {
 
   test("複雑な式の変換", () => {
     expect(latexToComplexGLSL("\\cos z-1")).toBe("ccos(z) - vec2(1.0, 0.0)");
+    expect(latexToComplexGLSL("sinh z")).toBe("csinh(z)");
     expect(latexToComplexGLSL("\\cos z^2-1")).toBe(
       "ccos(cpow(z, vec2(2.0, 0.0))) - vec2(1.0, 0.0)"
     );
@@ -128,6 +138,7 @@ describe("latexToComplexGLSL", () => {
 
   test("エラーケース", () => {
     expect(() => latexToComplexGLSL(".")).toThrow();
+    expect(() => latexToComplexGLSL("1..2")).toThrow();
     expect(() => latexToComplexGLSL("z^-z")).toThrow();
     expect(() => latexToComplexGLSL("\\sin")).toThrow();
     expect(() => latexToComplexGLSL("\\frac{1}")).toThrow();

@@ -10,27 +10,33 @@
 
 ```sh
 pnpm install --frozen-lockfile
-pnpm dev
+pnpm dev:local
 pnpm typecheck
 pnpm test
 pnpm build
 ```
+
+Portless がインストール済みの環境では `pnpm dev` も使えます。
 
 描画と数式処理はブラウザーで実行し、Supabase や環境変数の設定は不要です。
 従来の共有リンクで使う `function`、`initialValue`、`iter`、`origin`、`radius`、`renderMode` を引き継いでいます。
 
 ## 公開と移行
 
-このディレクトリを独立した Git リポジトリとして Vercel に接続し、`compdynam.tomoq.net` を割り当てます。
-新しい URL で動作を確認してから、WebApps2 側に同梱の移行パッチを適用すると、
-`/apps/compdynam` がクエリを保ったまま新しい URL に転送されます。
-既存のギャラリーは tomoq.net 上で引き続き動作し、作品を選ぶと転送経由で新しいアプリを開きます。
+Vercel はこのリポジトリの `main` を `compdynam.tomoq.net` に公開します。
+旧 URL の `/apps/compdynam` は [WebApps2 の設定](https://github.com/TOMOQ1024/WebApps2/blob/main/next.config.js) でクエリを保って転送します。
+[ギャラリー](https://www.tomoq.net/galleries/compdynam) の作品からも同じ転送を利用します。
+
+## 描画
+
+キャンバスごとに WebGL レンダラーを一つ使用します。数式、描画設定、表示範囲、キャンバスのサイズが変わったときに描画し、時間変数 `t` を参照する数式は連続描画します。
 
 ## 操作方法(共通)
 
-- 左下のフォームで反復回数と初期値，関数を設定する(入力例は[こちら](#入力ガイド))
+- 左下のフォームで反復回数（0〜1000）、初期値、関数を設定する（入力例は[こちら](#入力ガイド)）
 - パレットアイコンのボタンで描画モードを切り替える
 - 家アイコンのボタンで表示領域をリセットする
+- リンクアイコンのボタンで現在の数式と表示範囲を共有する
 
 ## 操作方法(PC)
 
