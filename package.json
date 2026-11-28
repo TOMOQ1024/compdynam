@@ -1,0 +1,36 @@
+{
+  "name": "compdynam",
+  "version": "0.1.0",
+  "private": true,
+  "scripts": {
+    "dev": "next dev",
+    "build": "next build",
+    "start": "next start",
+    "typecheck": "tsc --noEmit",
+    "test": "jest"
+  },
+  "dependencies": {
+    "@fontsource-variable/roboto-mono": "^5.2.6",
+    "@vercel/analytics": "^1.5.0",
+    "next": "^16.2.6",
+    "react": "^19.1.0",
+    "react-dom": "^19.1.0",
+    "react-mathquill": "^1.0.3",
+    "three": "^0.177.0"
+  },
+  "devDependencies": {
+    "@tailwindcss/postcss": "^4.1.13",
+    "@types/jest": "^29.5.14",
+    "@types/node": "22.13.5",
+    "@types/react": "19.0.10",
+    "@types/react-dom": "19.0.4",
+    "@types/three": "^0.177.0",
+    "autoprefixer": "^10.4.21",
+    "jest": "^30.0.0",
+    "postcss": "^8.5.15",
+    "tailwindcss": "^4.1.13",
+    "ts-jest": "^29.4.0",
+    "typescript": "^5.8.3"
+  },
+  "packageManager": "pnpm@11.5.1+sha512.93f7b57422ea7068257235b4c16eb60762eb68e1dc23723199cc739043ea9be2c4143274a399d8c6defa2b1176226d9ca1c4b63482d6200c1a8fbaa78c1d1485"
+}
