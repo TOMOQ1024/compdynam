@@ -57,6 +57,9 @@ export default function Main() {
 
   return (
     <main className="relative h-dvh w-full overflow-hidden">
+      <h1 className="sr-only">
+        CompDynam — 複素関数の反復計算を可視化するWebアプリケーション
+      </h1>
       <div ref={canvas} className="size-full touch-none select-none" />
       {rendererError && (
         <p role="alert" className="absolute inset-x-4 top-4 max-w-fit bg-[var(--background-color)] p-2">
