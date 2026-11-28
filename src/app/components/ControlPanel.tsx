@@ -1,5 +1,5 @@
-import { useState } from "react";
-import type { MathFieldConfig } from "react-mathquill";
+import { useRef } from "react";
+import type { MathField, MathFieldConfig } from "react-mathquill";
 import { EditableMathField, StaticMathField } from "@/components/MathFields";
 import { maxIterations, parseIterations } from "@/dynamics/settings";
 
@@ -22,7 +22,17 @@ export default function ControlPanel({
   onIterationsChange, onFunctionLatexChange, onInitialValueLatexChange,
   functionLatex, initialValueLatex, iterations, error,
 }: ControlPanelProps) {
-  const [iterationsEmpty, setIterationsEmpty] = useState(false);
+  const iterationsField = useRef<MathField | null>(null);
+
+  function updateIterations(field: MathField) {
+    const latex = field.latex();
+    if (latex === "") return;
+
+    const value = parseIterations(latex) ?? iterations;
+    const boundedLatex = String(value);
+    if (latex !== boundedLatex) field.latex(boundedLatex);
+    if (value !== iterations) onIterationsChange(value);
+  }
 
   return (
     <div className="absolute inset-x-4 bottom-4 z-10 flex min-w-0 flex-col items-start gap-4">
@@ -34,21 +44,17 @@ export default function ControlPanel({
       <div className="flex max-w-full flex-wrap items-center gap-x-2 border-2 border-[var(--border-color)] bg-[var(--background-color)] p-3 text-[1.2rem] sm:p-4">
         <div className="flex max-w-full items-center overflow-x-auto">
           <StaticMathField>f</StaticMathField>
-          <input
+          <EditableMathField
             aria-label="反復回数"
-            type="text"
-            inputMode="numeric"
             title={`0–${maxIterations}`}
-            value={iterationsEmpty ? "" : iterations}
-            onChange={(event) => {
-              const input = event.currentTarget.value;
-              setIterationsEmpty(input === "");
-              const value = parseIterations(input);
-              if (value !== undefined) onIterationsChange(value);
+            latex={String(iterations)}
+            mathquillDidMount={(field) => { iterationsField.current = field; }}
+            onChange={updateIterations}
+            onBlur={() => {
+              const field = iterationsField.current;
+              if (field?.latex() === "") field.latex(String(iterations));
             }}
-            onBlur={() => setIterationsEmpty(false)}
-            onFocus={(event) => event.currentTarget.select()}
-            className="w-[4.5ch] self-start text-center text-sm"
+            className="-translate-y-2 scale-[0.7] font-medium select-none"
           />
           <StaticMathField>(</StaticMathField>
           <EditableMathField
