@@ -39,6 +39,7 @@ vec2 cdiv(vec2 z, vec2 w) {
 }
 
 vec2 cpow(vec2 z, vec2 w) {
+  if (w.x == 2. && w.y == 0.) return csq(z);
   if(length(z) == 0.)
     return vec2(0., 0.);
   vec2 Z = d2p(z);
@@ -54,7 +55,7 @@ vec2 ccos(vec2 z) {
 }
 
 vec2 csin(vec2 z) {
-  return vec2(sin(z.x) * cosh(z.y), -cos(z.x) * sinh(z.y));
+  return vec2(sin(z.x) * cosh(z.y), cos(z.x) * sinh(z.y));
 }
 
 vec2 ctan(vec2 z) {
@@ -111,27 +112,4 @@ vec2 clog(vec2 z) {
   return vec2(log(length(z)), atan(z.y, z.x));
 }
 
-vec2 csqrt(vec2 z) {
-  return cpow(z, vec2(.5, 0.));
-}
-
-vec2 ccbrt(vec2 z) {
-  return cpow(z, vec2(1. / 3., 0.));
-}
-
-vec2 cmix(vec2 z, vec2 w, vec2 t) {
-  return mix(z, w, t.x);
-}
-
-vec2 cfloor(vec2 z) {
-  return vec2(floor(z.x), floor(z.y));
-}
-
-vec2 cround(vec2 z) {
-  return vec2(floor(z.x + .5), floor(z.y + .5));
-}
-
-vec2 cceil(vec2 z) {
-  return vec2(ceil(z.x), ceil(z.y));
-}
 `;

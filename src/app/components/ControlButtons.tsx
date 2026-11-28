@@ -1,21 +1,19 @@
 interface ControlButtonsProps {
   onResetGraph: () => void;
-  onRenderModeChange: (mode: number) => void;
-  currentRenderMode: number;
+  onRenderModeChange: () => void;
   onShareLink: () => void;
 }
 
 export default function ControlButtons({
   onResetGraph,
   onRenderModeChange,
-  currentRenderMode,
   onShareLink,
 }: ControlButtonsProps) {
   return (
     <div className="absolute top-4 right-4 flex flex-col gap-2">
       <button
         className="w-10 h-10 border-2 border-[var(--border-color)] bg-[var(--background-color)] text-[var(--text-color)] cursor-pointer flex items-center justify-center hover:scale-95 active:invert"
-        onClick={() => onRenderModeChange((currentRenderMode + 1) % 2)}
+        onClick={onRenderModeChange}
         title="描画モード切り替え"
       >
         <svg
@@ -73,24 +71,6 @@ export default function ControlButtons({
           <path d="M14 11a5 5 0 0 0-7.54-.54l-3 3a5 5 0 0 0 7.07 7.07l1.71-1.71" />
         </svg>
       </button>
-      {/* <button
-        className="w-10 h-10 border-2 border-[var(--border-color)] bg-[var(--background-color)] text-[var(--text-color)] cursor-pointer flex items-center justify-center hover:scale-95 active:invert"
-        onClick={() => {}}
-        title="計算モード切り替え"
-      >
-        <svg
-          width="16"
-          height="16"
-          viewBox="0 0 24 24"
-          fill="none"
-          stroke="currentColor"
-          strokeWidth="2"
-          strokeLinecap="round"
-          strokeLinejoin="round"
-        >
-          <path d="M12 2v20M17 5H9.5a3.5 3.5 0 0 0 0 7h5a3.5 3.5 0 0 1 0 7H6" />
-        </svg>
-      </button> */}
     </div>
   );
 }

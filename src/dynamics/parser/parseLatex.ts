@@ -1,6 +1,8 @@
-import { ASTNode } from "./ASTNode";
+import type { ASTNode } from "./ASTNode";
 
 export function parseLatex(latex: string, knownFuncs: string[]): ASTNode {
+  latex = latex.replace(/π/g, "\\pi ");
+  const functionPrefixes = [...knownFuncs].sort((a, b) => b.length - a.length);
   let pos = 0;
 
   function peek(): string {
@@ -38,8 +40,8 @@ export function parseLatex(latex: string, knownFuncs: string[]): ASTNode {
     while (peek().match(/[0-9.]/)) {
       num += advance();
     }
-    const value = parseFloat(num);
-    if (isNaN(value)) {
+    const value = Number(num);
+    if (!Number.isFinite(value)) {
       throw new Error(`Invalid number: ${num}`);
     }
     return { type: "number", value };
@@ -319,7 +321,7 @@ export function parseLatex(latex: string, knownFuncs: string[]): ASTNode {
     // 単項マイナスの処理
     if (char === "-") {
       advance();
-      const expr = parseFactor();
+      const expr = parsePower();
       return {
         type: "operator",
         op: "-",
@@ -333,7 +335,6 @@ export function parseLatex(latex: string, knownFuncs: string[]): ASTNode {
     }
 
     if (char === "\\") {
-      const savePos = pos;
       const cmd = parseCommand();
 
       if (cmd === "pi") {
@@ -352,13 +353,10 @@ export function parseLatex(latex: string, knownFuncs: string[]): ASTNode {
         if (peek() !== "{") throw new Error("Expected { before denominator");
         advance(); // '{'
 
-        // デバッグ用ログ
-
         const denominator = parseExpression();
 
         skipWhitespace();
         if (peek() !== "}") {
-          console.log(`Expected }, but found "${peek()}" at position ${pos}`);
           throw new Error("Expected } after denominator");
         }
         advance(); // '}'
@@ -390,31 +388,7 @@ export function parseLatex(latex: string, knownFuncs: string[]): ASTNode {
         if (peek() !== "}") throw new Error("Expected } after function name");
         advance(); // '}'
 
-        // operatorname内の関数名を検証
-        const validOperatornames = [
-          "Re",
-          "Im",
-          "Log",
-          "Arg",
-          "conj",
-          "arccot",
-          "arcsec",
-          "arccsc",
-          "arsinh",
-          "arcosh",
-          "artanh",
-          "arcoth",
-          "arsech",
-          "arcsch",
-          "floor",
-          "ceil",
-          "round",
-          "fract",
-          "sign",
-          "sgn",
-          "mod",
-        ];
-        if (!validOperatornames.includes(funcName)) {
+        if (!knownFuncs.includes(funcName)) {
           throw new Error(`Unsupported operatorname: ${funcName}`);
         }
 
@@ -456,7 +430,7 @@ export function parseLatex(latex: string, knownFuncs: string[]): ASTNode {
 
     if (char.match(/[a-zA-Z]/)) {
       // 関数名かどうかチェック
-      for (const func of knownFuncs) {
+      for (const func of functionPrefixes) {
         if (latex.slice(pos, pos + func.length) === func) {
           pos += func.length;
           return parseFunction(func);

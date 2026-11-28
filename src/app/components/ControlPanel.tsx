@@ -1,105 +1,79 @@
-import { useState, useEffect } from "react";
+import { useRef } from "react";
+import type { MathField, MathFieldConfig } from "react-mathquill";
 import { EditableMathField, StaticMathField } from "@/components/MathFields";
+import { maxIterations, parseIterations } from "@/dynamics/settings";
 
-export interface ControlPanelProps {
+interface ControlPanelProps {
   onIterationsChange: (iterations: number) => void;
   onFunctionLatexChange: (latex: string) => void;
   onInitialValueLatexChange: (latex: string) => void;
-  currentFunctionLatex: string;
-  currentInitialValueLatex: string;
-  currentIterations: number;
-  error?: string | null;
+  functionLatex: string;
+  initialValueLatex: string;
+  iterations: number;
+  error: string;
 }
 
+const formulaConfig: MathFieldConfig = {
+  restrictMismatchedBrackets: true,
+  autoOperatorNames: "sin cos tan cot sec csc exp sinh cosh tanh coth sech csch Log Re Im conj Arg",
+};
+
 export default function ControlPanel({
-  onIterationsChange,
-  onFunctionLatexChange,
-  onInitialValueLatexChange,
-  currentFunctionLatex,
-  currentInitialValueLatex,
-  currentIterations,
-  error,
+  onIterationsChange, onFunctionLatexChange, onInitialValueLatexChange,
+  functionLatex, initialValueLatex, iterations, error,
 }: ControlPanelProps) {
-  const [iterations, setIterations] = useState(currentIterations.toString());
-  const [initialValue, setInitialValue] = useState(currentInitialValueLatex);
-  const [functionExpr, setFunctionExpr] = useState(currentFunctionLatex);
+  const iterationsField = useRef<MathField | null>(null);
 
-  // 親コンポーネントからの値が変更された時に同期
-  useEffect(() => {
-    setIterations(currentIterations.toString());
-  }, [currentIterations]);
+  function updateIterations(field: MathField) {
+    const latex = field.latex();
+    if (latex === "") return;
 
-  useEffect(() => {
-    setInitialValue(currentInitialValueLatex);
-  }, [currentInitialValueLatex]);
-
-  useEffect(() => {
-    setFunctionExpr(currentFunctionLatex);
-  }, [currentFunctionLatex]);
-
-  // 反復回数のバリデーション
-  const handleIterationsChange = (mathField: any) => {
-    const latex = mathField.latex();
-    if (latex === "") {
-      return;
-    }
-    if (/[^0-9]/.test(latex)) {
-      return;
-    }
-    setIterations(latex);
-    onIterationsChange(parseInt(latex, 10));
-  };
-
-  const handleInitialValueChange = (mathField: any) => {
-    const newValue = mathField.latex();
-    setInitialValue(newValue);
-    onInitialValueLatexChange(newValue);
-  };
-
-  const handleFunctionChange = (mathField: any) => {
-    const newValue = mathField.latex();
-    setFunctionExpr(newValue);
-    onFunctionLatexChange(newValue);
-  };
+    const value = parseIterations(latex) ?? iterations;
+    const boundedLatex = String(value);
+    if (latex !== boundedLatex) field.latex(boundedLatex);
+    if (value !== iterations) onIterationsChange(value);
+  }
 
   return (
-    <div className="absolute bottom-4 left-4 flex flex-col gap-4 items-start z-10">
+    <div className="absolute inset-x-4 bottom-4 z-10 flex min-w-0 flex-col items-start gap-4">
       {error && (
-        <div className="text-[#dc3545] font-medium text-sm mt-2 bg-[var(--background-color)] border-2 border-[var(--border-color)] p-2">
+        <p role="status" className="max-w-full break-words border-2 border-[var(--border-color)] bg-[var(--background-color)] p-2 text-sm font-medium text-[#dc3545]">
           {error}
-        </div>
+        </p>
       )}
-      <div className="flex items-center text-[1.2rem] bg-[var(--background-color)] border-2 border-[var(--border-color)] p-4">
-        <StaticMathField className="">f</StaticMathField>
-        <EditableMathField
-          latex={iterations}
-          onChange={handleIterationsChange}
-          className="-translate-y-2 scale-[0.7] font-medium select-none"
-          config={{
-            restrictMismatchedBrackets: true,
-            autoOperatorNames:
-              "sin cos tan cot sec csc exp sinh cosh tanh coth sech csch Log Re Im conj Arg",
-          }}
-        />
-        <StaticMathField className="">(</StaticMathField>
-        <EditableMathField
-          latex={initialValue}
-          onChange={handleInitialValueChange}
-          className=""
-        />
-        <StaticMathField className="">
-          ) \qquad \mid \qquad f(z)=
-        </StaticMathField>
-        <EditableMathField
-          latex={functionExpr}
-          onChange={handleFunctionChange}
-          className=""
-          config={{
-            restrictMismatchedBrackets: true,
-            autoOperatorNames:
-              "sin cos tan cot sec csc exp sinh cosh tanh coth sech csch Log Re Im conj Arg",
-          }}
-        />
+      <div className="flex max-w-full flex-wrap items-center gap-x-2 border-2 border-[var(--border-color)] bg-[var(--background-color)] p-3 text-[1.2rem] sm:p-4">
+        <div className="flex max-w-full items-center overflow-x-auto">
+          <StaticMathField>f</StaticMathField>
+          <EditableMathField
+            aria-label="反復回数"
+            title={`0–${maxIterations}`}
+            latex={String(iterations)}
+            mathquillDidMount={(field) => { iterationsField.current = field; }}
+            onChange={updateIterations}
+            onBlur={() => {
+              const field = iterationsField.current;
+              if (field?.latex() === "") field.latex(String(iterations));
+            }}
+            className="-translate-y-2 scale-[0.7] font-medium select-none"
+          />
+          <StaticMathField>(</StaticMathField>
+          <EditableMathField
+            latex={initialValueLatex}
+            onChange={(field) => onInitialValueLatexChange(field.latex())}
+            config={formulaConfig}
+            aria-label="初期値"
+          />
+          <StaticMathField>)</StaticMathField>
+        </div>
+        <div className="flex max-w-full items-center overflow-x-auto">
+          <StaticMathField>\mid\quad f(z)=</StaticMathField>
+          <EditableMathField
+            latex={functionLatex}
+            onChange={(field) => onFunctionLatexChange(field.latex())}
+            config={formulaConfig}
+            aria-label="関数"
+          />
+        </div>
       </div>
     </div>
   );
